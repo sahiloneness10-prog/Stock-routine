@@ -1,0 +1,373 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Watchlist Pulse</title>
+<style>
+  /* Layout: fixed header band + KPI strip, alert cards, sortable momentum table with
+     inline sparklines, and a news rail. Financial-terminal palette, theme-aware. */
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-2: #eef1f6;
+    --line: #dde3ec;
+    --fg: #16202e;
+    --muted: #5d6b7e;
+    --faint: #8a97a8;
+    --accent: #0e8f8a;
+    --accent-dim: #12a39d;
+    --up: #10893e;
+    --up-bg: rgba(16,137,62,0.12);
+    --down: #d0342c;
+    --down-bg: rgba(208,52,44,0.12);
+    --vol: #b7791f;
+    --chip: #eef1f6;
+    --shadow: 0 1px 2px rgba(16,32,46,.06), 0 6px 20px rgba(16,32,46,.05);
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --sans: "Inter", system-ui, -apple-system, sans-serif;
+    --display: "Space Grotesk", var(--sans);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0c1016;
+      --surface: #141a23;
+      --surface-2: #1b232e;
+      --line: #27313f;
+      --fg: #e7edf5;
+      --muted: #9aa8bb;
+      --faint: #6b7889;
+      --accent: #2bd4c9;
+      --accent-dim: #22b3aa;
+      --up: #34d17d;
+      --up-bg: rgba(52,209,125,0.14);
+      --down: #ff6b61;
+      --down-bg: rgba(255,107,97,0.14);
+      --vol: #e0a94a;
+      --chip: #1b232e;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0c1016;
+    --surface: #141a23;
+    --surface-2: #1b232e;
+    --line: #27313f;
+    --fg: #e7edf5;
+    --muted: #9aa8bb;
+    --faint: #6b7889;
+    --accent: #2bd4c9;
+    --accent-dim: #22b3aa;
+    --up: #34d17d;
+    --up-bg: rgba(52,209,125,0.14);
+    --down: #ff6b61;
+    --down-bg: rgba(255,107,97,0.14);
+    --vol: #e0a94a;
+    --chip: #1b232e;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--sans); line-height: 1.5; }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -.01em; text-wrap: balance; margin: 0; }
+
+  /* Header */
+  header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .head-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-block: 14px; }
+  .brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .brand h1 { font-size: 1.35rem; }
+  .brand .tick { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 600; font-family: var(--mono); }
+  .stamp { margin-left: auto; font-family: var(--mono); font-size: .74rem; color: var(--muted); text-align: right; }
+  .stamp b { color: var(--fg); }
+  .theme-btn { background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: .95rem; }
+  .theme-btn:hover { color: var(--fg); }
+
+  /* KPI strip */
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 18px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
+  .kpi .lab { font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+  .kpi .val { font-family: var(--display); font-size: 1.45rem; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-family: var(--mono); font-size: .76rem; margin-top: 2px; }
+
+  section { margin-top: 26px; }
+  .sec-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .sec-head h2 { font-size: 1.02rem; }
+  .sec-head .note { font-size: .76rem; color: var(--muted); }
+
+  /* Alert cards */
+  .alerts { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .alert { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .alert.up { border-left-color: var(--up); }
+  .alert.down { border-left-color: var(--down); }
+  .alert.vol { border-left-color: var(--vol); }
+  .alert-top { display: flex; align-items: center; gap: 10px; }
+  .alert-top .sym { font-family: var(--mono); font-weight: 600; font-size: .98rem; }
+  .alert-top .big { margin-left: auto; font-family: var(--display); font-weight: 600; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .alert-top .big.up { color: var(--up); }
+  .alert-top .big.down { color: var(--down); }
+  .alert .tag { font-size: .64rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .alert .hl { font-size: .86rem; color: var(--fg); }
+  .alert .src { font-size: .72rem; color: var(--faint); font-family: var(--mono); }
+  .alert .mini { display: flex; gap: 12px; font-family: var(--mono); font-size: .74rem; color: var(--muted); margin-top: 2px; }
+  .alert .mini b { color: var(--fg); font-weight: 600; }
+
+  /* Controls */
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls input, .controls select { background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 8px; padding: 8px 10px; font-size: .82rem; font-family: var(--sans); }
+  .controls input { flex: 1; min-width: 140px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { background: var(--surface); border: 0; color: var(--muted); padding: 8px 12px; font-size: .78rem; cursor: pointer; font-family: var(--sans); }
+  .seg button.on { background: var(--accent); color: #fff; }
+
+  /* Table */
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; min-width: 720px; }
+  thead th { position: sticky; top: 0; background: var(--surface-2); color: var(--muted); font-size: .66rem; letter-spacing: .07em; text-transform: uppercase; font-weight: 600; text-align: right; padding: 11px 12px; cursor: pointer; white-space: nowrap; border-bottom: 1px solid var(--line); user-select: none; }
+  thead th.l { text-align: left; }
+  thead th:hover { color: var(--fg); }
+  thead th .arrow { opacity: .5; font-size: .6rem; }
+  tbody td { padding: 9px 12px; text-align: right; font-family: var(--mono); font-size: .82rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: var(--surface-2); }
+  td.sym { text-align: left; font-weight: 600; letter-spacing: .02em; }
+  td.sym .ex { color: var(--faint); font-size: .66rem; margin-left: 4px; }
+  .pct { padding: 3px 7px; border-radius: 6px; font-weight: 600; }
+  .pct.up { color: var(--up); background: var(--up-bg); }
+  .pct.down { color: var(--down); background: var(--down-bg); }
+  .pct.flat { color: var(--muted); }
+  .pct.na { color: var(--faint); }
+  .spark { display: block; }
+  td.news-dot a { font-size: .72rem; }
+
+  /* News rail */
+  .news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .news-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); min-width: 0; }
+  .news-card h3 { font-family: var(--mono); font-size: .9rem; display: flex; align-items: center; gap: 8px; }
+  .news-card h3 .mv { font-family: var(--display); font-size: .82rem; margin-left: auto; }
+  .news-item { padding: 9px 0; border-top: 1px solid var(--line); }
+  .news-item:first-of-type { border-top: 0; }
+  .news-item .t { font-size: .84rem; color: var(--fg); line-height: 1.35; }
+  .news-item .m { font-size: .68rem; color: var(--faint); font-family: var(--mono); margin-top: 3px; }
+
+  footer { margin: 34px 0 20px; font-size: .74rem; color: var(--faint); line-height: 1.6; }
+  .failed { font-family: var(--mono); color: var(--muted); }
+
+  @media (max-width: 900px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 560px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .brand h1 { font-size: 1.15rem; }
+    .stamp { width: 100%; text-align: left; margin-left: 0; }
+  }
+</style>
+
+<header>
+  <div class="wrap head-row">
+    <div class="brand">
+      <h1>Watchlist Pulse</h1>
+      <span class="tick">momentum · volume · news</span>
+    </div>
+    <div class="stamp">
+      <span id="stamp"></span>
+      <button class="theme-btn" id="theme" title="Toggle theme" aria-label="Toggle theme">◐</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <div class="sec-head"><h2>What moved — and why</h2><span class="note">Biggest moves across any window, with the news driving them.</span></div>
+    <div class="alerts" id="alerts"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Full watchlist</h2><span class="note">Click a column to sort · colour scales with the size of the move.</span></div>
+    <div class="controls">
+      <input id="search" type="search" placeholder="Filter tickers…" autocomplete="off">
+      <div class="seg" id="filter">
+        <button data-f="all" class="on">All</button>
+        <button data-f="up">Gainers</button>
+        <button data-f="down">Losers</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr id="thead"></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Headlines, releases &amp; regulatory notes</h2><span class="note">Latest items for the most active names.</span></div>
+    <div class="news-grid" id="news"></div>
+  </section>
+
+  <footer>
+    <div id="failnote"></div>
+    Prices and volume via Yahoo Finance, split/dividend-adjusted. 3-day / 1-week / 1-month windows are 3 / 5 / 21 trading days; volume change is the latest session vs its trailing 20-day average. Informational only — not investment advice; data may be delayed and some tickers may not resolve.
+  </footer>
+</main>
+
+<script>
+const DATA = __DATA_JSON__;
+
+const fmtPrice = v => v == null ? "—" : (v >= 1000 ? v.toLocaleString(undefined,{maximumFractionDigits:0}) : v.toFixed(2));
+const sign = v => v > 0 ? "+" : "";
+const pctTxt = v => v == null ? "n/a" : sign(v) + v.toFixed(1) + "%";
+const cls = v => v == null ? "na" : v > 0.05 ? "up" : v < -0.05 ? "down" : "flat";
+const EXCH = {".NS":"NSE",".BO":"BSE",".L":"LSE",".IL":"TLV"};
+const exch = t => { for (const k in EXCH) if (t.endsWith(k)) return EXCH[k]; return ""; };
+
+const rows = DATA.rows.filter(r => r.ok);
+const byTicker = Object.fromEntries(rows.map(r => [r.ticker, r]));
+
+// ---- header ----
+document.getElementById("stamp").innerHTML =
+  `Updated <b>${DATA.generated}</b> · ${DATA.loaded}/${DATA.count} tickers`;
+
+// ---- sparkline ----
+function spark(vals, up) {
+  if (!vals || vals.length < 2) return "";
+  const w = 72, h = 22, pad = 2;
+  const mn = Math.min(...vals), mx = Math.max(...vals), rng = (mx - mn) || 1;
+  const pts = vals.map((v,i) => {
+    const x = pad + i/(vals.length-1)*(w-2*pad);
+    const y = h-pad - (v-mn)/rng*(h-2*pad);
+    return [x, y];
+  });
+  const d = pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+  const col = up > 0 ? "var(--up)" : up < 0 ? "var(--down)" : "var(--muted)";
+  const last = pts[pts.length-1];
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">`
+    + `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.4" stroke-linejoin="round"/>`
+    + `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="1.9" fill="${col}"/></svg>`;
+}
+
+// ---- KPIs ----
+const withW1 = rows.filter(r => r.w1 != null);
+const gain = withW1.filter(r => r.w1 > 0).length;
+const lose = withW1.filter(r => r.w1 < 0).length;
+const best = withW1.reduce((a,b)=>b.w1>a.w1?b:a, withW1[0]);
+const worst = withW1.reduce((a,b)=>b.w1<a.w1?b:a, withW1[0]);
+const volR = rows.filter(r => r.vol != null).reduce((a,b)=>b.vol>a.vol?b:a, {vol:-1e9});
+const kpis = [
+  {lab:"Loaded", val:`${DATA.loaded}`, sub:`of ${DATA.count}`, c:""},
+  {lab:"Gainers · 1W", val:gain, sub:"", c:"up"},
+  {lab:"Losers · 1W", val:lose, sub:"", c:"down"},
+  {lab:"Top mover · 1W", val:best.ticker, sub:pctTxt(best.w1), c:"up"},
+  {lab:"Worst · 1W", val:worst.ticker, sub:pctTxt(worst.w1), c:"down"},
+  {lab:"Volume spike", val:volR.ticker||"—", sub:volR.vol>-1e9?pctTxt(volR.vol):"", c:"vol"},
+];
+document.getElementById("kpis").innerHTML = kpis.map(k =>
+  `<div class="kpi"><div class="lab">${k.lab}</div><div class="val">${k.val}</div>`
+  + `<div class="sub" style="color:var(--${k.c==='up'?'up':k.c==='down'?'down':k.c==='vol'?'vol':'muted'})">${k.sub}</div></div>`
+).join("");
+
+// ---- alerts (hand-curated highlights baked in) ----
+document.getElementById("alerts").innerHTML = DATA.highlights.map(a => {
+  const r = byTicker[a.ticker] || {};
+  const dir = a.kind;
+  const bigv = a.lead;
+  return `<div class="alert ${dir}">
+    <div class="alert-top"><span class="sym">${a.ticker}</span>
+      <span class="big ${cls(bigv)}">${pctTxt(bigv)}</span></div>
+    <div class="tag">${a.tag}</div>
+    <div class="hl">${a.hl}</div>
+    ${a.src?`<div class="src">${a.src}</div>`:""}
+    <div class="mini"><span>3D <b>${pctTxt(r.d3)}</b></span><span>1W <b>${pctTxt(r.w1)}</b></span><span>1M <b>${pctTxt(r.m1)}</b></span><span>Vol <b>${pctTxt(r.vol)}</b></span></div>
+  </div>`;
+}).join("");
+
+// ---- table ----
+const COLS = [
+  {k:"ticker", t:"Ticker", l:true},
+  {k:"price", t:"Price"},
+  {k:"d3", t:"3-Day"},
+  {k:"w1", t:"1-Week"},
+  {k:"m1", t:"1-Month"},
+  {k:"vol", t:"Vol Δ"},
+  {k:"spark", t:"30d", l:false, nosort:true},
+];
+let sortK = "w1", sortDir = -1, filter = "all", query = "";
+
+document.getElementById("thead").innerHTML = COLS.map(c =>
+  `<th class="${c.l?'l':''}" data-k="${c.k}" ${c.nosort?'style="cursor:default"':''}>${c.t}<span class="arrow" data-a="${c.k}"></span></th>`
+).join("");
+
+function cell(r, k) {
+  if (k === "ticker") return `<td class="sym">${r.ticker}${exch(r.ticker)?`<span class="ex">${exch(r.ticker)}</span>`:""}</td>`;
+  if (k === "price") return `<td>${fmtPrice(r.price)}</td>`;
+  if (k === "spark") return `<td>${spark(r.spark, r.m1)}</td>`;
+  const v = r[k];
+  return `<td><span class="pct ${cls(v)}">${pctTxt(v)}</span></td>`;
+}
+
+function render() {
+  let data = rows.slice();
+  if (query) data = data.filter(r => r.ticker.toLowerCase().includes(query));
+  if (filter === "up") data = data.filter(r => (r.w1||0) > 0);
+  if (filter === "down") data = data.filter(r => (r.w1||0) < 0);
+  data.sort((a,b) => {
+    let x = a[sortK], y = b[sortK];
+    if (sortK === "ticker") return a.ticker.localeCompare(b.ticker) * sortDir;
+    if (x == null) return 1; if (y == null) return -1;
+    return (x - y) * sortDir;
+  });
+  document.getElementById("tbody").innerHTML = data.map(r =>
+    `<tr>${COLS.map(c => cell(r, c.k)).join("")}</tr>`).join("");
+  document.querySelectorAll(".arrow").forEach(a =>
+    a.textContent = a.dataset.a === sortK ? (sortDir < 0 ? "▼" : "▲") : "");
+}
+document.getElementById("thead").addEventListener("click", e => {
+  const th = e.target.closest("th"); if (!th) return;
+  const k = th.dataset.k; if (k === "spark") return;
+  if (k === sortK) sortDir *= -1; else { sortK = k; sortDir = k === "ticker" ? 1 : -1; }
+  render();
+});
+document.getElementById("search").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); render(); });
+document.getElementById("filter").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll("#filter button").forEach(x => x.classList.toggle("on", x === b));
+  render();
+});
+render();
+
+// ---- news ----
+const newsRows = rows.filter(r => (r.news||[]).length)
+  .sort((a,b) => Math.max(Math.abs(b.d3||0),Math.abs(b.w1||0),Math.abs(b.m1||0))
+                - Math.max(Math.abs(a.d3||0),Math.abs(a.w1||0),Math.abs(a.m1||0)))
+  .slice(0, 12);
+document.getElementById("news").innerHTML = newsRows.map(r => {
+  const lead = [["3D",r.d3],["1W",r.w1],["1M",r.m1]].sort((a,b)=>Math.abs(b[1]||0)-Math.abs(a[1]||0))[0];
+  return `<div class="news-card">
+    <h3>${r.ticker}<span class="mv ${cls(lead[1])}">${lead[0]} ${pctTxt(lead[1])}</span></h3>
+    ${r.news.slice(0,3).map(n => `<div class="news-item">
+      <div class="t">${n.url?`<a href="${n.url}" target="_blank" rel="noopener">${n.title}</a>`:n.title}</div>
+      <div class="m">${[n.publisher, n.type && n.type!=="STORY" ? n.type : ""].filter(Boolean).join(" · ")}</div>
+    </div>`).join("")}
+  </div>`;
+}).join("");
+
+// ---- failed ----
+const failed = DATA.rows.filter(r => !r.ok).map(r => r.ticker);
+if (failed.length) document.getElementById("failnote").innerHTML =
+  `<span class="failed">No data this run: ${failed.join(", ")}.</span><br>`;
+
+// ---- theme toggle ----
+const tbtn = document.getElementById("theme");
+try {
+  const saved = localStorage.getItem("wp-theme");
+  if (saved) document.documentElement.setAttribute("data-theme", saved);
+} catch (e) {}
+tbtn.addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const isDark = cur ? cur === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const next = isDark ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("wp-theme", next); } catch (e) {}
+});
+</script>
