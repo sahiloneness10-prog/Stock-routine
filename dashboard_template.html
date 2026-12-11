@@ -1,0 +1,340 @@
+<title>Watchlist pulse</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A stock watchlist dashboard showing 3-day, 1-week and 1-month price moves, volume shifts and recent news for about 64 tickers across US, UK, India and other markets. Sort and filter the table, scan top gainers and losers, and read headlines flagged as regulatory or market-moving. Looks like a financial momentum scorecard or market pulse board.">
+<style>
+  /* Layout: sticky header → KPI strip → movers bars → sortable heatmap table + filterable news feed. */
+  :root{
+    --bg:#f6f7f9; --surface:#ffffff; --surface-2:#f0f2f5; --line:#e2e6ec;
+    --fg:#161a20; --muted:#5b6472; --faint:#8a94a3;
+    --accent:#2f6df6; --accent-soft:#e7effd;
+    --pos:#1a9d5a; --pos-bg:rgba(26,157,90,.14);
+    --neg:#d8413f; --neg-bg:rgba(216,65,63,.13);
+    --flag:#b4690e; --flag-bg:rgba(180,105,14,.14);
+    --vol:#7a5af0;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:"Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    --display:"Space Grotesk",var(--sans);
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#0e1116; --surface:#161b22; --surface-2:#1d242e; --line:#28313d;
+    --fg:#e8edf4; --muted:#9aa6b6; --faint:#6b7685;
+    --accent:#5b8dff; --accent-soft:#17233d;
+    --pos:#3fcf80; --pos-bg:rgba(63,207,128,.15);
+    --neg:#ff6b68; --neg-bg:rgba(255,107,104,.15);
+    --flag:#e0a03c; --flag-bg:rgba(224,160,60,.16);
+    --vol:#a088ff; color-scheme:dark;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0e1116; --surface:#161b22; --surface-2:#1d242e; --line:#28313d;
+    --fg:#e8edf4; --muted:#9aa6b6; --faint:#6b7685;
+    --accent:#5b8dff; --accent-soft:#17233d;
+    --pos:#3fcf80; --pos-bg:rgba(63,207,128,.15);
+    --neg:#ff6b68; --neg-bg:rgba(255,107,104,.15);
+    --flag:#e0a03c; --flag-bg:rgba(224,160,60,.16);
+    --vol:#a088ff; color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.5;margin:0;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;
+    padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px));}
+  h1,h2,h3{font-family:var(--display);letter-spacing:-.01em;text-wrap:balance;margin:0}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* header */
+  header.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);
+    border-bottom:1px solid var(--line)}
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);
+    z-index:21;background:var(--surface)}
+  .bar .wrap{display:flex;align-items:baseline;gap:.75rem 1rem;flex-wrap:wrap;padding-block:.85rem}
+  .bar h1{font-size:1.3rem;display:flex;align-items:center;gap:.5rem}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--pos);box-shadow:0 0 0 4px var(--pos-bg)}
+  .stamp{color:var(--muted);font-size:.8rem;margin-left:auto}
+  .stamp b{color:var(--fg);font-weight:600}
+
+  main{padding-block:1.4rem 3rem}
+  .sub{color:var(--muted);font-size:.9rem;margin:.1rem 0 1.3rem;max-width:60ch}
+
+  /* KPI tiles */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin-bottom:1.6rem}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.85rem .95rem}
+  .kpi .lab{font-size:.68rem;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:600}
+  .kpi .val{font-family:var(--display);font-size:1.55rem;font-weight:600;margin-top:.15rem;line-height:1.1}
+  .kpi .meta{font-size:.78rem;color:var(--muted);margin-top:.1rem}
+  .kpi.pos .val{color:var(--pos)} .kpi.neg .val{color:var(--neg)}
+  .splitbar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:.5rem;background:var(--surface-2)}
+  .splitbar i{display:block;height:100%}
+
+  section{margin-bottom:1.9rem}
+  .sec-head{display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap;margin-bottom:.8rem}
+  .sec-head h2{font-size:1.05rem}
+  .sec-head .note{font-size:.78rem;color:var(--faint)}
+
+  /* movers */
+  .movers{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  @media(max-width:620px){.movers{grid-template-columns:1fr}}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1rem 1.05rem}
+  .panel h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:.7rem}
+  .seg{display:inline-flex;background:var(--surface-2);border-radius:8px;padding:2px;gap:2px}
+  .seg button{font:inherit;font-size:.78rem;border:0;background:transparent;color:var(--muted);
+    padding:.25rem .6rem;border-radius:6px;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);font-weight:600;
+    box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .mrow{display:grid;grid-template-columns:62px 1fr 64px;align-items:center;gap:.5rem;margin:.32rem 0;font-size:.85rem}
+  .mrow .tk{font-weight:600;font-family:var(--mono);font-size:.8rem}
+  .track{height:16px;background:var(--surface-2);border-radius:4px;position:relative;overflow:hidden}
+  .track i{position:absolute;top:0;bottom:0;border-radius:4px}
+  .mrow .pc{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.82rem;font-weight:600}
+
+  /* table */
+  .tbl-tools{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.7rem}
+  input[type=search]{font:inherit;font-size:.85rem;padding:.4rem .7rem;border:1px solid var(--line);
+    border-radius:8px;background:var(--surface);color:var(--fg);min-width:160px}
+  input[type=search]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+  table{border-collapse:collapse;width:100%;min-width:620px;font-size:.86rem}
+  thead th{position:sticky;top:calc(env(safe-area-inset-top,0px) + 54px);background:var(--surface);
+    z-index:1;text-align:right;padding:.6rem .7rem;font-size:.72rem;text-transform:uppercase;
+    letter-spacing:.04em;color:var(--muted);font-weight:600;cursor:pointer;white-space:nowrap;
+    border-bottom:1px solid var(--line);user-select:none}
+  thead th:first-child{text-align:left}
+  thead th.active{color:var(--fg)}
+  thead th .ar{opacity:.5;font-size:.7rem}
+  tbody td{padding:.4rem .7rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  tbody tr{cursor:pointer}
+  tbody tr:hover td{background:var(--surface-2)}
+  tbody tr.sel td{background:var(--accent-soft)}
+  td.tk{text-align:left;font-weight:600}
+  td.tk .ccy{color:var(--faint);font-weight:400;font-size:.72rem;margin-left:.35rem}
+  td.pctcell{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:600;border-radius:0}
+  .pcwrap{display:inline-block;padding:.12rem .45rem;border-radius:6px;min-width:62px}
+  td.price{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--fg)}
+  .volcell{position:relative}
+  .volbar{display:inline-flex;align-items:center;gap:.4rem;justify-content:flex-end}
+  .volbar .vt{height:9px;border-radius:2px;background:var(--vol);opacity:.8}
+  .volbar .vv{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.8rem;min-width:52px;text-align:right}
+  .nflag{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--flag);margin-left:.4rem;vertical-align:middle}
+  .na{color:var(--faint)}
+
+  /* news */
+  .news-tools{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:.8rem}
+  .chip{font:inherit;font-size:.78rem;border:1px solid var(--line);background:var(--surface);color:var(--muted);
+    padding:.3rem .65rem;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:.35rem}
+  .chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--fg)}
+  .chip .x{font-weight:700}
+  .newsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:.7rem}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.85rem .95rem;
+    display:flex;flex-direction:column;gap:.35rem;min-width:0}
+  .card.flagged{border-left:3px solid var(--flag)}
+  .card .top{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+  .tkchip{font-family:var(--mono);font-size:.72rem;font-weight:600;background:var(--surface-2);
+    padding:.1rem .4rem;border-radius:5px}
+  .badge{font-size:.64rem;text-transform:uppercase;letter-spacing:.05em;font-weight:700;
+    padding:.12rem .4rem;border-radius:5px;background:var(--flag-bg);color:var(--flag)}
+  .card .ttl{font-weight:600;font-size:.9rem;line-height:1.35}
+  .card .sm{font-size:.82rem;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+  .card .mta{font-size:.72rem;color:var(--faint);margin-top:auto}
+  .more{display:block;margin:1rem auto 0;font:inherit;font-size:.85rem;padding:.5rem 1.1rem;
+    border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:9px;cursor:pointer}
+
+  .empty{color:var(--muted);font-size:.9rem;padding:1.2rem;text-align:center;
+    border:1px dashed var(--line);border-radius:12px}
+  footer{border-top:1px solid var(--line);padding-block:1.2rem 2rem;color:var(--faint);font-size:.78rem}
+  footer .warn{color:var(--flag)}
+  .skel{color:var(--muted);font-size:.9rem;padding:2rem;text-align:center}
+  @media (prefers-reduced-motion:no-preference){.track i,.volbar .vt{transition:width .4s ease}}
+</style>
+
+<header class="bar"><div class="wrap">
+  <h1><span class="dot" id="livedot"></span>Watchlist pulse</h1>
+  <span class="stamp" id="stamp">loading…</span>
+</div></header>
+
+<main class="wrap">
+  <p class="sub">Momentum, volume shifts and market-moving headlines across your watchlist.
+    Green and red track whether each name is rising or falling over 3 days, 1 week and 1 month.</p>
+
+  <div id="app"><div class="skel">Loading market data…</div></div>
+
+  <footer>
+    <p id="failnote"></p>
+    <p>Prices and headlines via Yahoo Finance; daily closes, may be delayed. “Material” flags headlines
+       mentioning regulatory, legal, earnings, rating, M&amp;A or capital-structure keywords — a heuristic, not a guarantee.
+       <span class="warn">Informational only — not investment advice.</span></p>
+  </footer>
+</main>
+
+<script>
+const WINDOWS=[["d3","3D"],["w1","1W"],["m1","1M"]];
+let DATA=null, moverWin="w1", tableSort={key:"w1",dir:-1}, newsFilter={flag:false,ticker:null,q:""}, newsShown=24;
+
+const $=s=>document.querySelector(s);
+const fmtPct=v=>v==null?"—":(v>0?"+":"")+v.toFixed(2)+"%";
+const esc=s=>(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function pctStyle(v){
+  if(v==null) return "";
+  const m=Math.min(Math.abs(v)/12,1);
+  if(v>0) return `background:var(--pos-bg);color:var(--pos)`;
+  if(v<0) return `background:var(--neg-bg);color:var(--neg)`;
+  return "color:var(--muted)";
+}
+
+function allNews(){
+  const out=[];
+  for(const r of DATA.rows) for(const n of (r.news||[])) out.push({...n,t:r.t});
+  // de-dup by ticker+title
+  const seen=new Set();
+  return out.filter(n=>{const k=n.t+"|"+n.title;if(seen.has(k))return false;seen.add(k);return true;});
+}
+
+function render(){
+  const rows=DATA.rows, ok=rows.filter(r=>r.ok);
+  const by=k=>ok.filter(r=>r[k]!=null);
+  const gain=by("w1").filter(r=>r.w1>0).length, lose=by("w1").filter(r=>r.w1<0).length;
+  const sorted=k=>[...by(k)].sort((a,b)=>b[k]-a[k]);
+  const topW=sorted("w1")[0], botW=sorted("w1").slice(-1)[0];
+  const topVol=sorted("vol")[0];
+  const material=allNews().filter(n=>n.flag).length;
+  const gpct=gain+lose?Math.round(gain/(gain+lose)*100):0;
+
+  const kpi=(lab,val,meta,cls="")=>`<div class="kpi ${cls}"><div class="lab">${lab}</div>
+    <div class="val">${val}</div><div class="meta">${meta||""}</div></div>`;
+
+  let html=`<div class="kpis">
+    ${kpi("Tickers tracked", ok.length+"<span style='color:var(--faint);font-size:1rem'>/"+rows.length+"</span>", "live quotes loaded")}
+    ${kpi("1-week breadth", gpct+"% up", `<div class="splitbar"><i style="width:${gpct}%;background:var(--pos)"></i><i style="width:${100-gpct}%;background:var(--neg)"></i></div>`)}
+    ${topW?kpi("Top mover · 1W", topW.t, fmtPct(topW.w1), "pos"):""}
+    ${botW?kpi("Worst mover · 1W", botW.t, fmtPct(botW.w1), "neg"):""}
+    ${topVol?kpi("Volume spike", topVol.t, fmtPct(topVol.vol)+" vs 20-day avg"):""}
+    ${kpi("Material headlines", material, "regulatory / earnings / M&A")}
+  </div>`;
+
+  // movers
+  html+=`<section><div class="sec-head"><h2>Biggest movers</h2>
+    <span class="note">ranked by % change</span>
+    <span class="seg" style="margin-left:auto" id="mseg">
+      ${WINDOWS.map(([k,l])=>`<button data-w="${k}" aria-pressed="${k===moverWin}">${l}</button>`).join("")}
+    </span></div>
+    <div class="movers">
+      <div class="panel"><h3>▲ Gainers</h3><div id="gainers"></div></div>
+      <div class="panel"><h3>▼ Decliners</h3><div id="losers"></div></div>
+    </div></section>`;
+
+  // table
+  html+=`<section><div class="sec-head"><h2>Full watchlist</h2>
+    <span class="note">click a row to focus its news · click a header to sort</span></div>
+    <div class="tbl-tools"><input type="search" id="tsearch" placeholder="Filter tickers…" aria-label="Filter tickers"></div>
+    <div class="tablewrap"><table><thead><tr>
+      <th data-k="t">Ticker</th><th data-k="price">Price</th>
+      <th data-k="d3">3-Day</th><th data-k="w1">1-Week</th><th data-k="m1">1-Month</th>
+      <th data-k="vol">Vol Δ (20d)</th>
+    </tr></thead><tbody id="tbody"></tbody></table></div></section>`;
+
+  // news
+  html+=`<section><div class="sec-head"><h2>News, releases &amp; regulatory updates</h2>
+    <span class="note" id="newscount"></span></div>
+    <div class="news-tools">
+      <button class="chip" id="flagchip" aria-pressed="${newsFilter.flag}">● Material only</button>
+      <span id="tkfilter"></span>
+      <input type="search" id="nsearch" placeholder="Search headlines…" aria-label="Search headlines" style="margin-left:auto">
+    </div>
+    <div class="newsgrid" id="newsgrid"></div>
+    <button class="more" id="morebtn" hidden>Show more</button>
+  </section>`;
+
+  $("#app").innerHTML=html;
+
+  // wire
+  $("#mseg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+    moverWin=b.dataset.w;[...e.currentTarget.children].forEach(c=>c.setAttribute("aria-pressed",c===b));drawMovers();});
+  $("#tsearch").addEventListener("input",drawTable);
+  document.querySelectorAll("thead th").forEach(th=>th.addEventListener("click",()=>{
+    const k=th.dataset.k; tableSort.dir=(tableSort.key===k)?-tableSort.dir:(k==="t"?1:-1); tableSort.key=k; drawTable();}));
+  $("#flagchip").addEventListener("click",e=>{newsFilter.flag=!newsFilter.flag;
+    e.currentTarget.setAttribute("aria-pressed",newsFilter.flag);newsShown=24;drawNews();});
+  $("#nsearch").addEventListener("input",e=>{newsFilter.q=e.target.value.toLowerCase();newsShown=24;drawNews();});
+  $("#morebtn").addEventListener("click",()=>{newsShown+=24;drawNews();});
+
+  drawMovers(); drawTable(); drawNews();
+}
+
+function drawMovers(){
+  const ok=DATA.rows.filter(r=>r.ok && r[moverWin]!=null);
+  const asc=[...ok].sort((a,b)=>a[moverWin]-b[moverWin]);
+  const gainers=[...asc].reverse().filter(r=>r[moverWin]>0).slice(0,7);
+  const losers=asc.filter(r=>r[moverWin]<0).slice(0,7);
+  const max=Math.max(1,...ok.map(r=>Math.abs(r[moverWin])));
+  const row=(r,col)=>`<div class="mrow"><span class="tk">${r.t}</span>
+    <div class="track"><i style="width:${Math.max(3,Math.abs(r[moverWin])/max*100)}%;background:${col};${col===null}"></i></div>
+    <span class="pc" style="color:${col}">${fmtPct(r[moverWin])}</span></div>`;
+  $("#gainers").innerHTML=gainers.length?gainers.map(r=>row(r,"var(--pos)")).join(""):`<div class="empty">No gainers in this window.</div>`;
+  $("#losers").innerHTML=losers.length?losers.map(r=>row(r,"var(--neg)")).join(""):`<div class="empty">No decliners in this window.</div>`;
+}
+
+function drawTable(){
+  const q=($("#tsearch").value||"").toUpperCase();
+  let rows=DATA.rows.filter(r=>r.t.toUpperCase().includes(q));
+  const {key,dir}=tableSort;
+  rows.sort((a,b)=>{
+    let av=a[key],bv=b[key];
+    if(key==="t") return dir*av.localeCompare(bv);
+    if(av==null)return 1; if(bv==null)return -1; return dir*(av-bv);
+  });
+  const maxVol=Math.max(1,...DATA.rows.filter(r=>r.vol!=null).map(r=>Math.abs(r.vol)));
+  document.querySelectorAll("thead th").forEach(th=>{
+    const a=th.dataset.k===key; th.classList.toggle("active",a);
+    th.innerHTML=th.textContent.replace(/[▲▼]/g,"").trim()+(a?` <span class="ar">${dir<0?"▼":"▲"}</span>`:"");
+  });
+  const cell=v=>`<td class="pctcell"><span class="pcwrap" style="${pctStyle(v)}">${v==null?'<span class="na">—</span>':fmtPct(v)}</span></td>`;
+  $("#tbody").innerHTML=rows.map(r=>{
+    const nflag=(r.news||[]).some(n=>n.flag)?`<span class="nflag" title="has material news"></span>`:"";
+    const vol=r.vol==null?'<span class="na">—</span>':
+      `<span class="volbar"><span class="vt" style="width:${Math.max(4,Math.abs(r.vol)/maxVol*46)}px;opacity:${r.vol<0?.35:.8}"></span><span class="vv" style="color:${r.vol>=0?'var(--fg)':'var(--muted)'}">${fmtPct(r.vol)}</span></span>`;
+    return `<tr data-t="${r.t}" class="${newsFilter.ticker===r.t?'sel':''}">
+      <td class="tk">${r.t}${nflag}<span class="ccy">${r.cur||""}</span></td>
+      <td class="price">${r.price==null?'<span class="na">—</span>':r.price.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+      ${cell(r.d3)}${cell(r.w1)}${cell(r.m1)}
+      <td class="volcell">${vol}</td></tr>`;
+  }).join("");
+  $("#tbody").querySelectorAll("tr").forEach(tr=>tr.addEventListener("click",()=>{
+    const t=tr.dataset.t; newsFilter.ticker=(newsFilter.ticker===t)?null:t; newsShown=24; drawTable(); drawNews();
+    if(newsFilter.ticker) document.getElementById("newsgrid").scrollIntoView({behavior:"smooth",block:"start"});
+  }));
+}
+
+function drawNews(){
+  let items=allNews();
+  if(newsFilter.flag) items=items.filter(n=>n.flag);
+  if(newsFilter.ticker) items=items.filter(n=>n.t===newsFilter.ticker);
+  if(newsFilter.q) items=items.filter(n=>(n.title+" "+n.summary).toLowerCase().includes(newsFilter.q));
+  // ticker filter indicator
+  $("#tkfilter").innerHTML=newsFilter.ticker?`<button class="chip" aria-pressed="true" id="clrtk">${newsFilter.ticker} <span class="x">×</span></button>`:"";
+  if(newsFilter.ticker) $("#clrtk").addEventListener("click",()=>{newsFilter.ticker=null;newsShown=24;drawTable();drawNews();});
+  $("#newscount").textContent=`${items.length} item${items.length===1?"":"s"}${newsFilter.flag?" · material":""}`;
+  const slice=items.slice(0,newsShown);
+  const grid=$("#newsgrid");
+  if(!slice.length){grid.innerHTML=`<div class="empty" style="grid-column:1/-1">No headlines match these filters.</div>`;}
+  else grid.innerHTML=slice.map(n=>`<article class="card ${n.flag?'flagged':''}">
+    <div class="top"><span class="tkchip">${n.t}</span>${n.flag?'<span class="badge">Material</span>':''}</div>
+    <div class="ttl">${n.url?`<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:esc(n.title)}</div>
+    ${n.summary?`<div class="sm">${esc(n.summary)}</div>`:""}
+    <div class="mta">${[esc(n.publisher),esc(n.date)].filter(Boolean).join(" · ")}</div>
+  </article>`).join("");
+  $("#morebtn").hidden = slice.length>=items.length;
+}
+
+fetch("data.json").then(r=>r.json()).then(d=>{
+  DATA=d;
+  $("#stamp").innerHTML=`updated <b>${esc(d.generated)}</b>`;
+  render();
+  const failed=d.rows.filter(r=>!r.ok).map(r=>r.t);
+  if(failed.length) $("#failnote").innerHTML=`<span class="warn">No price data resolved for: ${failed.map(esc).join(", ")}</span> (likely delisted or relisted on another exchange).`;
+}).catch(e=>{
+  $("#app").innerHTML=`<div class="empty">Could not load market data. ${esc(String(e))}</div>`;
+  $("#stamp").textContent="data unavailable";
+});
+</script>
