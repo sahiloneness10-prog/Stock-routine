@@ -1,0 +1,319 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  #dash-root .wl { font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .wl h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0 0 var(--cds-gap-xs); letter-spacing: .2px; }
+  .wl .sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); margin: 0 0 var(--cds-gap-xs); }
+  .wl .asof { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-lg); }
+  .wl .backdrop { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md) var(--cds-pad-lg); margin: 0 0 var(--cds-gap-lg); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.5; }
+  .wl .backdrop b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+
+  .wl .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); margin: 0 0 var(--cds-gap-lg); }
+  .wl .kpi { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+  .wl .kpi .lbl { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-xs); }
+  .wl .kpi .val { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .wl .kpi .val.small { font-size: var(--cds-font-size-heading); }
+  .wl .kpi .sfx { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); font-family: var(--font-anthropic-sans); }
+
+  .wl section { margin: 0 0 var(--cds-gap-xl); }
+  .wl h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+  .wl .note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-md); }
+
+  .wl .chart { position: relative; width: 100%; min-height: 120px; }
+  .wl .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .wl .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 4px 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; opacity: 0; transition: opacity .1s; z-index: 5; }
+
+  .wl .controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); align-items: center; margin: 0 0 var(--cds-gap-sm); }
+  .wl .tbl-wrap { overflow-x: auto; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+  .wl table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .wl thead th { position: sticky; top: 0; background: var(--color-panel); text-align: right; padding: 8px 10px; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); white-space: nowrap; cursor: pointer; user-select: none; border-bottom: 1px solid var(--color-border-line); }
+  .wl thead th.l { text-align: left; }
+  .wl thead th .arr { opacity: .6; font-size: 10px; }
+  .wl tbody td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .wl tbody tr:last-child td { border-bottom: 0; }
+  .wl tbody td.l { text-align: left; }
+  .wl tbody tr:hover td { background: color-mix(in srgb, var(--color-panel) 60%, transparent); }
+  .wl .tk { font-weight: var(--cds-font-weight-medium); color: var(--color-fg); }
+  .wl .co { color: var(--color-fg-muted); font-size: 11px; }
+  .wl .pill { display: inline-block; font-size: 10px; color: var(--color-fg-muted); border: 1px solid var(--color-border-line); border-radius: 100px; padding: 1px 7px; margin-left: 6px; }
+  .wl .pos { color: var(--color-ok); }
+  .wl .neg { color: var(--color-bad); }
+  .wl .flat { color: var(--color-fg-muted); }
+  .wl td.cell-pos { background: color-mix(in srgb, var(--color-ok) 14%, transparent); color: var(--color-ok); }
+  .wl td.cell-neg { background: color-mix(in srgb, var(--color-bad) 14%, transparent); color: var(--color-bad); }
+
+  .wl .news { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--cds-gap-md); }
+  .wl .nc { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: 6px; }
+  .wl .nc .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .wl .nc .tk2 { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-caption); }
+  .wl .nc time { color: var(--color-fg-muted); font-size: 11px; margin-left: auto; }
+  .wl .nc h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 2px 0 0; line-height: 1.3; }
+  .wl .nc p { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; line-height: 1.5; }
+  .wl .nc a { font-size: 11px; color: var(--color-fg-muted); text-decoration: none; margin-top: auto; }
+  .wl .nc a:hover { color: var(--color-fg); text-decoration: underline; }
+  .wl .badge { font-size: 10px; padding: 2px 8px; border-radius: 100px; font-weight: var(--cds-font-weight-medium); }
+  .wl .badge.b-neg { background: color-mix(in srgb, var(--color-bad) 18%, transparent); color: var(--color-bad); }
+  .wl .badge.b-pos { background: color-mix(in srgb, var(--color-ok) 18%, transparent); color: var(--color-ok); }
+  .wl .badge.b-mix { background: color-mix(in srgb, var(--color-warn) 20%, transparent); color: var(--color-warn); }
+  .wl .cat { font-size: 10px; color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .4px; }
+
+  .wl details { margin-top: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .wl details summary { cursor: pointer; color: var(--color-fg); }
+  .wl details p { line-height: 1.55; }
+  .wl .foot { margin-top: var(--cds-gap-lg); font-size: 11px; color: var(--color-fg-muted); border-top: 1px solid var(--color-border-line); padding-top: var(--cds-gap-md); }
+  @media print { .wl .tbl-wrap { overflow: visible; } .wl thead th { position: static; } }
+</style>
+
+<div class="wl">
+  <h1 id="top">Watchlist Stock Movement Review</h1>
+  <p class="sub">Tracking <b data-draw="loaded" data-source="loaded">—</b> tickers ·
+    <b class="pos" data-draw="up1w" data-source="up1w">—</b> up and
+    <b class="neg" data-draw="down1w" data-source="down1w">—</b> down over the past week.</p>
+  <p class="asof">Data as of 25 Dec 2026, ~10:05 UTC · Source: Yahoo Finance (daily closes &amp; volume). Prices in each listing's native currency. Informational only — not investment advice.</p>
+
+  <div class="backdrop">
+    <b>Market backdrop (mid-Dec 2026):</b> A roughly 3% Nasdaq-100 drop on Dec 10 — driven by AI-infrastructure funding fears and a hawkish Fed (a quarter-point hike with two more projected for 2027) — plus a House-passed China chip-export package (Dec 22) weighed on AI, semiconductor and optical names across this list (AAOI, COHR, SNDK). Moves in micro-caps below often reflect single catalysts or low-float volatility rather than the macro tape.
+  </div>
+
+  <section id="kpis">
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Tickers loaded</div><div class="val" data-draw="loadedTile" data-source="loaded">—</div></div>
+      <div class="kpi"><div class="lbl">Up this week (1W)</div><div class="val pos" data-draw="up1wTile" data-source="up1w">—</div></div>
+      <div class="kpi"><div class="lbl">Down this week (1W)</div><div class="val neg" data-draw="down1wTile" data-source="down1w">—</div></div>
+      <div class="kpi" id="kpi-top"><div class="lbl">Top mover (1W)</div><div class="val small"><span class="pos" data-draw="topTk" data-source="topw" data-field="ticker" data-row="0">—</span> <span class="sfx pos" data-draw="topVal" data-source="topw" data-field="chg1w" data-row="0">—</span></div></div>
+      <div class="kpi" id="kpi-worst"><div class="lbl">Worst mover (1W)</div><div class="val small"><span class="neg" data-draw="botTk" data-source="botw" data-field="ticker" data-row="0">—</span> <span class="sfx neg" data-draw="botVal" data-source="botw" data-field="chg1w" data-row="0">—</span></div></div>
+      <div class="kpi" id="kpi-vol"><div class="lbl">Biggest volume spike</div><div class="val small"><span data-draw="volTk" data-source="volspike" data-field="ticker" data-row="0">—</span> <span class="sfx" data-draw="volVal" data-source="volspike" data-field="volChg" data-row="0">—</span></div></div>
+    </div>
+  </section>
+
+  <section id="movers-chart">
+    <h2>Biggest 1-week movers</h2>
+    <p class="note">The largest gainers and decliners by 1-week price change. Point at a bar for details.</p>
+    <div class="chart dash-skeleton" data-draw="moversChart" data-source="ranked" role="img" aria-label="Horizontal bar chart of the largest one-week price gainers and decliners in the watchlist"></div>
+  </section>
+
+  <section id="table">
+    <h2>All tickers</h2>
+    <p class="note">Click a column heading to sort. 3D / 1W / 1M are closing-price % changes over 3, 5 and 21 trading days; Vol Δ is the latest session's volume vs its 20-session average.</p>
+    <div class="controls">
+      <label class="co" for="regionSel">Region</label>
+      <select id="regionSel" class="dash-select" aria-label="Filter by region">
+        <option value="">All regions</option>
+        <option value="US / ADR">US / ADR</option>
+        <option value="UK">UK</option>
+        <option value="India">India</option>
+        <option value="Israel">Israel</option>
+      </select>
+    </div>
+    <div class="tbl-wrap">
+      <table data-source="movers" data-row-key="ticker">
+        <thead>
+          <tr>
+            <th class="l" data-field="ticker" data-k="ticker">Ticker <span class="arr"></span></th>
+            <th class="l" data-field="name" data-k="name">Company <span class="arr"></span></th>
+            <th data-field="price" data-k="price">Price <span class="arr"></span></th>
+            <th data-field="chg3d" data-k="chg3d">3D % <span class="arr"></span></th>
+            <th data-field="chg1w" data-k="chg1w">1W % <span class="arr">▼</span></th>
+            <th data-field="chg1m" data-k="chg1m">1M % <span class="arr"></span></th>
+            <th data-field="volChg" data-k="volChg">Vol &Delta; <span class="arr"></span></th>
+          </tr>
+        </thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="news">
+    <h2>Market-moving headlines</h2>
+    <p class="note">News, regulatory, leadership and sector items researched at run time that help explain recent moves. Not exhaustive.</p>
+    <div class="news" data-draw="newsCards" data-source="news"></div>
+  </section>
+
+  <details id="methodology">
+    <summary>Methodology &amp; notes</summary>
+    <p><b>Windows:</b> 3D % / 1W % / 1M % are percentage changes in the closing price over the last 3, 5 and 21 trading days respectively. <b>Vol &Delta;:</b> the most recent session's volume versus its trailing 20-session average. <b>Prices</b> are shown in each listing's native currency (US in USD, <code>.L</code> London in GBp pence, <code>.NS</code>/<code>.BO</code> India in INR, <code>.IL</code> Tel Aviv in ILA), so price levels are not comparable across rows — the % columns are. Two requested symbols returned no usable data and are omitted: <b>0HAO.IL</b> (not found / delisted) and <b>FLTR.L</b> (insufficient price history). Figures are point-in-time snapshots and may be delayed. Not investment advice.</p>
+  </details>
+
+  <p class="foot">Watchlist Stock Movement Review · snapshot generated 25 Dec 2026. Data: Yahoo Finance. Headlines researched from public news sources.</p>
+</div>
+
+<script>
+  // ---------- formatters ----------
+  const fpct = v => (v == null || isNaN(v)) ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(1) + '%';
+  const fvol = v => (v == null || isNaN(v)) ? '—' : (v > 0 ? '+' : '') + Math.round(v) + '%';
+  const fprice = v => (v == null || isNaN(v)) ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const cls = v => (v == null || isNaN(v)) ? 'flat' : (v > 0 ? 'pos' : (v < 0 ? 'neg' : 'flat'));
+  const fdate = s => { try { return d3.utcFormat('%b %-d, %Y')(d3.utcParse('%Y-%m-%d')(s)); } catch (e) { return s; } };
+
+  // ---------- derived values (checkable) ----------
+  dash.calc('loaded', { inputs: ['movers'], title: 'Tickers with data', description: 'Count of watchlist symbols that returned price data.', fn: (movers) => movers.length });
+  dash.calc('up1w', { inputs: ['movers'], title: 'Gainers (1 week)', description: 'Symbols with a positive 1-week price change.', fn: (movers) => movers.filter(r => r.chg1w > 0).length });
+  dash.calc('down1w', { inputs: ['movers'], title: 'Decliners (1 week)', description: 'Symbols with a negative 1-week price change.', fn: (movers) => movers.filter(r => r.chg1w < 0).length });
+  dash.calc('topw', { inputs: ['movers'], title: 'Top 1-week mover', description: 'Symbol with the highest 1-week price change.', fn: (movers) => { const r = movers.filter(x => x.chg1w != null).sort((a, b) => b.chg1w - a.chg1w)[0]; return r ? [r] : []; } });
+  dash.calc('botw', { inputs: ['movers'], title: 'Worst 1-week mover', description: 'Symbol with the lowest 1-week price change.', fn: (movers) => { const r = movers.filter(x => x.chg1w != null).sort((a, b) => a.chg1w - b.chg1w)[0]; return r ? [r] : []; } });
+  dash.calc('volspike', { inputs: ['movers'], title: 'Largest volume spike', description: 'Symbol whose latest volume is furthest above its 20-session average.', fn: (movers) => { const r = movers.filter(x => x.volChg != null).sort((a, b) => b.volChg - a.volChg)[0]; return r ? [r] : []; } });
+  dash.calc('ranked', { inputs: ['movers'], title: 'Biggest 1-week movers', description: 'Top gainers and decliners by 1-week price change.', fn: (movers) => {
+    const v = movers.filter(x => x.chg1w != null).sort((a, b) => b.chg1w - a.chg1w);
+    const n = Math.min(8, Math.ceil(v.length / 2));
+    const pick = v.length <= 16 ? v : v.slice(0, n).concat(v.slice(-n));
+    return pick.sort((a, b) => b.chg1w - a.chg1w).map(r => ({ ticker: r.ticker, name: r.name, chg1w: r.chg1w }));
+  } });
+
+  // ---------- KPI tiles ----------
+  const single = (name, fmt, extraClass) => dash.draw(name.d, (el) => {
+    const c = dash.data(name.s); el.classList.remove('dash-skeleton');
+    el.textContent = (c.status === 'ok' && c.data != null) ? fmt(c.data) : '—';
+  });
+  single({ d: 'loaded', s: 'loaded' }, v => v);
+  single({ d: 'loadedTile', s: 'loaded' }, v => v);
+  single({ d: 'up1w', s: 'up1w' }, v => v);
+  single({ d: 'up1wTile', s: 'up1w' }, v => v);
+  single({ d: 'down1w', s: 'down1w' }, v => v);
+  single({ d: 'down1wTile', s: 'down1w' }, v => v);
+
+  const rowField = (drawName, src, field, fmt) => dash.draw(drawName, (el) => {
+    const c = dash.data(src); el.classList.remove('dash-skeleton');
+    const r = (c.status === 'ok' && c.data && c.data[0]) ? c.data[0] : null;
+    el.textContent = r ? fmt(r[field]) : '—';
+  });
+  rowField('topTk', 'topw', 'ticker', v => v);
+  rowField('topVal', 'topw', 'chg1w', fpct);
+  rowField('botTk', 'botw', 'ticker', v => v);
+  rowField('botVal', 'botw', 'chg1w', fpct);
+  rowField('volTk', 'volspike', 'ticker', v => v);
+  rowField('volVal', 'volspike', 'volChg', fvol);
+
+  // ---------- movers chart ----------
+  dash.draw('moversChart', (el) => {
+    const c = dash.data('ranked');
+    el.classList.remove('dash-skeleton');
+    d3.select(el).selectAll('svg').remove();
+    let tip = el.querySelector('.tip'); if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; el.appendChild(tip); }
+    if (c.status !== 'ok' || !c.data || !c.data.length) { tip.style.opacity = 0; return; }
+    const rows = c.data;
+    const width = Math.max(260, el.clientWidth || 600);
+    const rowH = 26, mL = 56, mR = 54, mT = 6, mB = 6;
+    const height = mT + mB + rows.length * rowH;
+    const maxAbs = d3.max(rows, d => Math.abs(d.chg1w)) || 1;
+    const x = d3.scaleLinear().domain([-maxAbs, maxAbs]).nice().range([mL, width - mR]);
+    const okColor = getComputedStyle(el).getPropertyValue('--color-ok').trim() || '#2e7d32';
+    const badColor = getComputedStyle(el).getPropertyValue('--color-bad').trim() || '#c62828';
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('role', 'img');
+    // zero line
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', mT).attr('y2', height - mB).attr('stroke', 'var(--cds-chart-grid)').attr('stroke-width', 1);
+    const g = svg.selectAll('g.bar').data(rows).enter().append('g')
+      .attr('transform', (d, i) => `translate(0,${mT + i * rowH})`);
+    g.append('rect')
+      .attr('x', d => d.chg1w >= 0 ? x(0) : x(d.chg1w))
+      .attr('y', 4).attr('height', rowH - 8)
+      .attr('width', d => Math.max(1, Math.abs(x(d.chg1w) - x(0))))
+      .attr('rx', 2)
+      .attr('fill', d => d.chg1w >= 0 ? okColor : badColor);
+    g.append('text').attr('x', mL - 6).attr('y', rowH / 2).attr('dy', '0.32em').attr('text-anchor', 'end')
+      .attr('fill', 'var(--color-fg)').style('font-size', '11px').style('font-weight', '500').text(d => d.ticker);
+    g.append('text')
+      .attr('x', d => d.chg1w >= 0 ? x(d.chg1w) + 5 : x(d.chg1w) - 5).attr('y', rowH / 2).attr('dy', '0.32em')
+      .attr('text-anchor', d => d.chg1w >= 0 ? 'start' : 'end')
+      .attr('fill', 'var(--color-fg-muted)').style('font-size', '10px').text(d => fpct(d.chg1w));
+    g.on('mousemove', function (ev, d) {
+      const r = el.getBoundingClientRect();
+      tip.textContent = `${d.ticker} · ${d.name}: ${fpct(d.chg1w)} (1W)`;
+      tip.style.left = Math.min(ev.clientX - r.left + 10, width - 140) + 'px';
+      tip.style.top = (ev.clientY - r.top + 10) + 'px';
+      tip.style.opacity = 1;
+    }).on('mouseleave', () => { tip.style.opacity = 0; });
+  });
+
+  // ---------- table ----------
+  window.__wlSort = window.__wlSort || { key: 'chg1w', dir: -1 };
+  window.__wlRegion = window.__wlRegion || '';
+  const numCols = new Set(['price', 'chg3d', 'chg1w', 'chg1m', 'volChg']);
+
+  dash.draw('rows', (tb) => {
+    const c = dash.data('movers');
+    tb.classList.remove('dash-skeleton');
+    if (c.status !== 'ok') { tb.replaceChildren(); return; }
+    let data = c.data.slice();
+    if (window.__wlRegion) data = data.filter(r => r.region === window.__wlRegion);
+    const k = window.__wlSort.key, dir = window.__wlSort.dir;
+    data.sort((a, b) => {
+      let av = a[k], bv = b[k];
+      if (numCols.has(k)) { av = av == null ? -Infinity : av; bv = bv == null ? -Infinity : bv; return (av - bv) * dir; }
+      av = (av || '').toString(); bv = (bv || '').toString(); return av.localeCompare(bv) * dir;
+    });
+    const frag = document.createDocumentFragment();
+    for (const r of data) {
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-key', r.ticker);
+      const mk = (txt, clsName) => { const td = document.createElement('td'); if (clsName) td.className = clsName; td.textContent = txt; return td; };
+      // ticker
+      const tTd = document.createElement('td'); tTd.className = 'l';
+      const tkSpan = document.createElement('span'); tkSpan.className = 'tk'; tkSpan.textContent = r.ticker; tTd.appendChild(tkSpan);
+      frag.appendChild(tr); tr.appendChild(tTd);
+      // company + region pill
+      const cTd = document.createElement('td'); cTd.className = 'l';
+      const co = document.createElement('span'); co.className = 'co'; co.textContent = r.name; cTd.appendChild(co);
+      const pill = document.createElement('span'); pill.className = 'pill'; pill.textContent = r.region; cTd.appendChild(pill);
+      tr.appendChild(cTd);
+      // price
+      const pTd = mk(fprice(r.price)); const cur = document.createElement('span'); cur.className = 'co'; cur.textContent = ' ' + (r.currency || ''); pTd.appendChild(cur); tr.appendChild(pTd);
+      // pct cells
+      for (const col of ['chg3d', 'chg1w', 'chg1m']) {
+        const v = r[col];
+        const td = mk(fpct(v), v > 0 ? 'cell-pos' : (v < 0 ? 'cell-neg' : ''));
+        tr.appendChild(td);
+      }
+      // vol change
+      const vv = r.volChg;
+      tr.appendChild(mk(fvol(vv), cls(vv)));
+    }
+    tb.replaceChildren(frag);
+  });
+
+  // header sort + region control (listeners only, outside drawings)
+  dash.onData(() => {
+    document.querySelectorAll('.wl thead th[data-k]').forEach(th => {
+      if (th.__wired) return; th.__wired = true;
+      th.addEventListener('click', () => {
+        const key = th.getAttribute('data-k');
+        if (window.__wlSort.key === key) window.__wlSort.dir *= -1;
+        else window.__wlSort = { key, dir: numCols.has(key) ? -1 : 1 };
+        document.querySelectorAll('.wl thead th[data-k] .arr').forEach(a => a.textContent = '');
+        const arr = th.querySelector('.arr'); if (arr) arr.textContent = window.__wlSort.dir < 0 ? '▼' : '▲';
+        dash.draw('rows');
+      });
+    });
+    const sel = document.getElementById('regionSel');
+    if (sel && !sel.__wired) { sel.__wired = true; sel.value = window.__wlRegion; sel.addEventListener('change', () => { window.__wlRegion = sel.value; dash.draw('rows'); }); }
+  });
+
+  // ---------- news ----------
+  const badgeCls = i => i === 'Positive' ? 'b-pos' : (i === 'Negative' ? 'b-neg' : 'b-mix');
+  dash.draw('newsCards', (box) => {
+    const c = dash.data('news');
+    box.classList.remove('dash-skeleton');
+    if (c.status !== 'ok') { box.replaceChildren(); return; }
+    const data = c.data.slice().sort((a, b) => {
+      const am = a.ticker === 'MARKET' ? 0 : 1, bm = b.ticker === 'MARKET' ? 0 : 1;
+      if (am !== bm) return am - bm;
+      return (b.date || '').localeCompare(a.date || '');
+    });
+    const frag = document.createDocumentFragment();
+    for (const n of data) {
+      const card = document.createElement('article'); card.className = 'nc';
+      const top = document.createElement('div'); top.className = 'top';
+      const bd = document.createElement('span'); bd.className = 'badge ' + badgeCls(n.impact); bd.textContent = n.impact; top.appendChild(bd);
+      const tk = document.createElement('span'); tk.className = 'tk2'; tk.textContent = n.ticker === 'MARKET' ? 'Market' : n.ticker; top.appendChild(tk);
+      const cat = document.createElement('span'); cat.className = 'cat'; cat.textContent = n.category; top.appendChild(cat);
+      const tm = document.createElement('time'); tm.textContent = fdate(n.date); top.appendChild(tm);
+      card.appendChild(top);
+      const h = document.createElement('h3'); h.textContent = n.headline; card.appendChild(h);
+      const p = document.createElement('p'); p.textContent = n.detail; card.appendChild(p);
+      if (n.url && /^https?:\/\//.test(n.url)) {
+        const a = document.createElement('a'); a.href = n.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Source ↗'; card.appendChild(a);
+      }
+      frag.appendChild(card);
+    }
+    box.replaceChildren(frag);
+  });
+</script>

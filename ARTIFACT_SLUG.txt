@@ -1,0 +1,2 @@
+ARTIFACT_URL=https://claude.ai/artifact/9DRcmkZtEuSPLedmiUCWzk
+ARTIFACT_SLUG=42853483-85e4-470c-9803-f1cb87262131
